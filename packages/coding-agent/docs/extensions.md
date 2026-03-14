@@ -554,6 +554,32 @@ pi.on("model_select", async (event, ctx) => {
 
 Use this to update UI elements (status bars, footers) or perform model-specific initialization when the active model changes.
 
+### Terminal Focus Events
+
+#### terminal_focus
+
+Fired in interactive mode when the terminal window gains or loses focus (requires DECSET 1004 support, e.g. Ghostty, iTerm2, WezTerm, kitty).
+
+```typescript
+pi.on("terminal_focus", async (event, ctx) => {
+  // event.focused - true if terminal gained focus, false if lost focus
+
+  if (!event.focused) {
+    ctx.ui.setStatus("focus", "unfocused");
+  } else {
+    ctx.ui.setStatus("focus", undefined); // clear
+  }
+
+  // You can also query current state at any time
+  const focused = ctx.ui.isTerminalFocused();
+});
+```
+
+Notes:
+- Only emitted in interactive mode.
+- `ctx.ui.isTerminalFocused()` returns `false` in RPC and print mode.
+- Assumes focused on startup until the first focus event is received.
+
 ### Tool Events
 
 #### tool_call
@@ -1838,6 +1864,9 @@ ctx.ui.setFooter(undefined);  // Restore built-in footer
 
 // Terminal title
 ctx.ui.setTitle("pi - my-project");
+
+// Terminal focus state (interactive mode only)
+const focused = ctx.ui.isTerminalFocused();
 
 // Editor text
 ctx.ui.setEditorText("Prefill text");

@@ -24,6 +24,12 @@ export interface Terminal {
 	 */
 	drainInput(maxMs?: number, idleMs?: number): Promise<void>;
 
+	// Terminal focus tracking (DECSET 1004). Set before calling start().
+	// Called with true when the terminal gains focus, false when it loses focus.
+	// Intentionally a property rather than a parameter to start() to avoid a
+	// breaking change to the Terminal interface for existing implementors.
+	onFocusChange?: (focused: boolean) => void;
+
 	// Write output to terminal
 	write(data: string): void;
 
@@ -76,6 +82,8 @@ export class ProcessTerminal implements Terminal {
 		return env;
 	})();
 
+	public onFocusChange?: (focused: boolean) => void;
+
 	get kittyProtocolActive(): boolean {
 		return this._kittyProtocolActive;
 	}
@@ -94,6 +102,9 @@ export class ProcessTerminal implements Terminal {
 
 		// Enable bracketed paste mode - terminal will wrap pastes in \x1b[200~ ... \x1b[201~
 		process.stdout.write("\x1b[?2004h");
+
+		// Enable focus tracking - terminal sends \x1b[I on focus gain, \x1b[O on focus loss
+		process.stdout.write("\x1b[?1004h");
 
 		// Set up resize handler immediately
 		process.stdout.on("resize", this.resizeHandler);
@@ -132,6 +143,16 @@ export class ProcessTerminal implements Terminal {
 
 		// Forward individual sequences to the input handler
 		this.stdinBuffer.on("data", (sequence) => {
+			// Consume focus tracking events (DECSET 1004): \x1b[I = focus in, \x1b[O = focus out
+			if (sequence === "\x1b[I") {
+				this.onFocusChange?.(true);
+				return;
+			}
+			if (sequence === "\x1b[O") {
+				this.onFocusChange?.(false);
+				return;
+			}
+
 			// Check for Kitty protocol response (only if not already enabled)
 			if (!this._kittyProtocolActive) {
 				const match = sequence.match(kittyResponsePattern);
@@ -263,6 +284,9 @@ export class ProcessTerminal implements Terminal {
 	stop(): void {
 		// Disable bracketed paste mode
 		process.stdout.write("\x1b[?2004l");
+
+		// Disable focus tracking
+		process.stdout.write("\x1b[?1004l");
 
 		// Disable Kitty keyboard protocol if not already done by drainInput()
 		if (this._kittyProtocolActive) {

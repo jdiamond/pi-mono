@@ -41,6 +41,7 @@ export interface Component {
 
 type InputListenerResult = { consume?: boolean; data?: string } | undefined;
 type InputListener = (data: string) => InputListenerResult;
+type FocusListener = (focused: boolean) => void;
 
 /**
  * Interface for components that can receive focus and display a hardware cursor.
@@ -217,9 +218,11 @@ export class TUI extends Container {
 	private previousHeight = 0;
 	private focusedComponent: Component | null = null;
 	private inputListeners = new Set<InputListener>();
+	private focusListeners = new Set<FocusListener>();
 
 	/** Global callback for debug key (Shift+Ctrl+D). Called before input is forwarded to focused component. */
 	public onDebug?: () => void;
+	private _terminalFocused = true;
 	private renderRequested = false;
 	private cursorRow = 0; // Logical cursor row (end of rendered content)
 	private hardwareCursorRow = 0; // Actual terminal cursor row (may differ due to IME positioning)
@@ -412,6 +415,12 @@ export class TUI extends Container {
 
 	start(): void {
 		this.stopped = false;
+		this.terminal.onFocusChange = (focused) => {
+			this._terminalFocused = focused;
+			for (const listener of this.focusListeners) {
+				listener(focused);
+			}
+		};
 		this.terminal.start(
 			(data) => this.handleInput(data),
 			() => this.requestRender(),
@@ -419,6 +428,11 @@ export class TUI extends Container {
 		this.terminal.hideCursor();
 		this.queryCellSize();
 		this.requestRender();
+	}
+
+	/** Returns true if the terminal window currently has focus. Always true before the first focus event. */
+	isTerminalFocused(): boolean {
+		return this._terminalFocused;
 	}
 
 	addInputListener(listener: InputListener): () => void {
@@ -430,6 +444,13 @@ export class TUI extends Container {
 
 	removeInputListener(listener: InputListener): void {
 		this.inputListeners.delete(listener);
+	}
+
+	addFocusListener(listener: FocusListener): () => void {
+		this.focusListeners.add(listener);
+		return () => {
+			this.focusListeners.delete(listener);
+		};
 	}
 
 	private queryCellSize(): void {

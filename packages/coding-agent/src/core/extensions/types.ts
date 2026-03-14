@@ -121,6 +121,9 @@ export interface ExtensionUIContext {
 	/** Listen to raw terminal input (interactive mode only). Returns an unsubscribe function. */
 	onTerminalInput(handler: TerminalInputHandler): () => void;
 
+	/** Returns true if the terminal window currently has focus. Always false in RPC and print mode. */
+	isTerminalFocused(): boolean;
+
 	/** Set status text in the footer/status bar. Pass undefined to clear. */
 	setStatus(key: string, text: string | undefined): void;
 
@@ -630,6 +633,17 @@ export interface ModelSelectEvent {
 }
 
 // ============================================================================
+// Terminal Focus Events
+// ============================================================================
+
+/** Fired when the terminal window gains or loses focus (requires DECSET 1004 support). */
+export interface TerminalFocusEvent {
+	type: "terminal_focus";
+	/** True if the terminal gained focus, false if it lost focus. */
+	focused: boolean;
+}
+
+// ============================================================================
 // User Bash Events
 // ============================================================================
 
@@ -863,6 +877,7 @@ export type ExtensionEvent =
 	| ToolExecutionUpdateEvent
 	| ToolExecutionEndEvent
 	| ModelSelectEvent
+	| TerminalFocusEvent
 	| UserBashEvent
 	| InputEvent
 	| ToolCallEvent
@@ -1022,6 +1037,7 @@ export interface ExtensionAPI {
 	on(event: "tool_execution_update", handler: ExtensionHandler<ToolExecutionUpdateEvent>): void;
 	on(event: "tool_execution_end", handler: ExtensionHandler<ToolExecutionEndEvent>): void;
 	on(event: "model_select", handler: ExtensionHandler<ModelSelectEvent>): void;
+	on(event: "terminal_focus", handler: ExtensionHandler<TerminalFocusEvent>): void;
 	on(event: "tool_call", handler: ExtensionHandler<ToolCallEvent, ToolCallEventResult>): void;
 	on(event: "tool_result", handler: ExtensionHandler<ToolResultEvent, ToolResultEventResult>): void;
 	on(event: "user_bash", handler: ExtensionHandler<UserBashEvent, UserBashEventResult>): void;

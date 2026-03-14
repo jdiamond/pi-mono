@@ -50,6 +50,7 @@ export {
 	type SessionStartEvent,
 	type SessionSwitchEvent,
 	type SessionTreeEvent,
+	type TerminalFocusEvent,
 	type ToolCallEvent,
 	type ToolCallEventResult,
 	type ToolDefinition,

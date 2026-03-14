@@ -182,3 +182,59 @@ describe("InteractiveMode.showLoadedResources", () => {
 		expect(output).not.toContain("[Skills]");
 	});
 });
+
+describe("InteractiveMode.handleReloadCommand", () => {
+	test("rebinds terminal focus listener after reload", async () => {
+		initTheme("dark");
+
+		const defaultEditor = {
+			setPaddingX: vi.fn(),
+			setAutocompleteMaxVisible: vi.fn(),
+		};
+		// fakeThis includes all dependencies touched by handleReloadCommand().
+		const fakeThis: any = {
+			session: {
+				isStreaming: false,
+				isCompacting: false,
+				reload: vi.fn().mockResolvedValue(undefined),
+				resourceLoader: { getThemes: () => ({ themes: [] }) },
+				modelRegistry: { getError: () => undefined },
+				extensionRunner: {},
+			},
+			settingsManager: {
+				getHideThinkingBlock: () => false,
+				getTheme: () => "dark",
+				getEditorPaddingX: () => 1,
+				getAutocompleteMaxVisible: () => 8,
+				getShowHardwareCursor: () => false,
+				getClearOnShrink: () => false,
+			},
+			ui: {
+				setFocus: vi.fn(),
+				requestRender: vi.fn(),
+				setShowHardwareCursor: vi.fn(),
+				setClearOnShrink: vi.fn(),
+			},
+			editorContainer: new Container(),
+			editor: defaultEditor,
+			defaultEditor,
+			resetExtensionUI: vi.fn(),
+			setupAutocomplete: vi.fn(),
+			setupExtensionShortcuts: vi.fn(),
+			bindExtensionTerminalFocusListener: vi.fn(),
+			rebuildChatFromMessages: vi.fn(),
+			showLoadedResources: vi.fn(),
+			showStatus: vi.fn(),
+			showWarning: vi.fn(),
+			showError: vi.fn(),
+			fdPath: undefined,
+			hideThinkingBlock: true,
+		};
+
+		await (InteractiveMode as any).prototype.handleReloadCommand.call(fakeThis);
+
+		expect(fakeThis.resetExtensionUI).toHaveBeenCalledTimes(1);
+		expect(fakeThis.session.reload).toHaveBeenCalledTimes(1);
+		expect(fakeThis.bindExtensionTerminalFocusListener).toHaveBeenCalledTimes(1);
+	});
+});

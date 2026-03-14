@@ -221,6 +221,7 @@ export class InteractiveMode {
 	private extensionInput: ExtensionInputComponent | undefined = undefined;
 	private extensionEditor: ExtensionEditorComponent | undefined = undefined;
 	private extensionTerminalInputUnsubscribers = new Set<() => void>();
+	private extensionTerminalFocusUnsubscribe: (() => void) | undefined = undefined;
 
 	// Extension widgets (components rendered above/below the editor)
 	private extensionWidgetsAbove = new Map<string, Component & { dispose?(): void }>();
@@ -1252,6 +1253,8 @@ export class InteractiveMode {
 
 		this.setupExtensionShortcuts(extensionRunner);
 		this.showLoadedResources({ force: false });
+
+		this.bindExtensionTerminalFocusListener();
 	}
 
 	/**
@@ -1392,6 +1395,7 @@ export class InteractiveMode {
 		}
 		this.ui.hideOverlay();
 		this.clearExtensionTerminalInputListeners();
+		this.clearExtensionTerminalFocusListeners();
 		this.setExtensionFooter(undefined);
 		this.setExtensionHeader(undefined);
 		this.clearExtensionWidgets();
@@ -1530,6 +1534,21 @@ export class InteractiveMode {
 		this.extensionTerminalInputUnsubscribers.clear();
 	}
 
+	private clearExtensionTerminalFocusListeners(): void {
+		this.extensionTerminalFocusUnsubscribe?.();
+		this.extensionTerminalFocusUnsubscribe = undefined;
+	}
+
+	private bindExtensionTerminalFocusListener(): void {
+		this.clearExtensionTerminalFocusListeners();
+		if (!this.session.extensionRunner) {
+			return;
+		}
+		this.extensionTerminalFocusUnsubscribe = this.ui.addFocusListener((focused) => {
+			void this.session.extensionRunner?.emit({ type: "terminal_focus", focused });
+		});
+	}
+
 	/**
 	 * Create the ExtensionUIContext for extensions.
 	 */
@@ -1540,6 +1559,7 @@ export class InteractiveMode {
 			input: (title, placeholder, opts) => this.showExtensionInput(title, placeholder, opts),
 			notify: (message, type) => this.showExtensionNotify(message, type),
 			onTerminalInput: (handler) => this.addExtensionTerminalInputListener(handler),
+			isTerminalFocused: () => this.ui.isTerminalFocused(),
 			setStatus: (key, text) => this.setExtensionStatus(key, text),
 			setWorkingMessage: (message) => {
 				if (this.loadingAnimation) {
@@ -3983,6 +4003,7 @@ export class InteractiveMode {
 			if (runner) {
 				this.setupExtensionShortcuts(runner);
 			}
+			this.bindExtensionTerminalFocusListener();
 			this.rebuildChatFromMessages();
 			dismissLoader(this.editor as Component);
 			this.showLoadedResources({
@@ -4634,6 +4655,7 @@ export class InteractiveMode {
 			this.loadingAnimation = undefined;
 		}
 		this.clearExtensionTerminalInputListeners();
+		this.clearExtensionTerminalFocusListeners();
 		this.footer.dispose();
 		this.footerDataProvider.dispose();
 		if (this.unsubscribe) {

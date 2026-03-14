@@ -15,6 +15,8 @@ export class VirtualTerminal implements Terminal {
 	private _columns: number;
 	private _rows: number;
 
+	public onFocusChange?: (focused: boolean) => void;
+
 	constructor(columns = 80, rows = 24) {
 		this._columns = columns;
 		this._rows = rows;
@@ -109,6 +111,13 @@ export class VirtualTerminal implements Terminal {
 		if (this.inputHandler) {
 			this.inputHandler(data);
 		}
+	}
+
+	/**
+	 * Simulate terminal focus change (fires onFocusChange callback)
+	 */
+	simulateFocus(focused: boolean): void {
+		this.onFocusChange?.(focused);
 	}
 
 	/**
